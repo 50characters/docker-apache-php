@@ -19,8 +19,7 @@ configuration are only included in the `debug` target, never in `runtime`.
 Images are currently built and tested for `linux/amd64`.
 
 **Security:** PHP 8.2 reaches end of upstream security support on
-31 December 2026. Migrate applications to a supported PHP branch. Old
-`7.2`, `7.4` and `8.0` tags are unsupported and should not be used.
+31 December 2026. Migrate applications to a supported PHP branch.
 The minimum tested versions for CVE-2026-151113 are PHP 8.2.37 and 8.4.29.
 Existing local images and deployed containers must be pulled and recreated
 after a corrected image is published.

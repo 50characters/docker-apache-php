@@ -3,6 +3,8 @@ param(
     [string] $Image,
     [Parameter(Mandatory)]
     [string] $PhpVersion,
+    [ValidatePattern('^\d+\.\d+\.\d+$')]
+    [string] $MinPhpVersion,
     [Parameter(Mandatory)]
     [ValidateSet('runtime', 'debug')]
     [string] $Target,
@@ -25,6 +27,7 @@ $expectedDebug = if ($Target -eq 'debug') { '1' } else { '0' }
 Invoke-Docker run --rm `
     --mount "type=bind,source=$runtimeCheck,target=/tmp/check-runtime.php,readonly" `
     -e "EXPECTED_PHP=$PhpVersion" `
+    -e "MIN_PHP_VERSION=$MinPhpVersion" `
     -e "EXPECTED_DEBUG=$expectedDebug" `
     -e "EXPECTED_XDEBUG=$XdebugVersion" `
     $Image php /tmp/check-runtime.php

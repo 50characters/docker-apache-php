@@ -18,15 +18,22 @@ The default build is PHP 8.2 **without Xdebug**. Debug tooling and its
 configuration are only included in the `debug` target, never in `runtime`.
 Images are currently built and tested for `linux/amd64`.
 
+**Security:** PHP 8.2 reaches end of upstream security support on
+31 December 2026. Migrate applications to a supported PHP branch. Old
+`7.2`, `7.4` and `8.0` tags are unsupported and should not be used.
+The minimum tested versions for CVE-2026-151113 are PHP 8.2.37 and 8.4.29.
+Existing local images and deployed containers must be pulled and recreated
+after a corrected image is published.
+
 ## Build locally
 
 Run from the repository root (commands work in PowerShell):
 
 ```powershell
-docker build --build-arg PHP_VERSION=8.2 --target runtime -t ldroid/apache-php:8.2 .
-docker build --build-arg PHP_VERSION=8.2 --target debug -t ldroid/apache-php:8.2-debug .
-docker build --build-arg PHP_VERSION=8.4 --target runtime -t ldroid/apache-php:8.4 .
-docker build --build-arg PHP_VERSION=8.4 --target debug -t ldroid/apache-php:8.4-debug .
+docker build --pull --build-arg PHP_VERSION=8.2 --target runtime -t ldroid/apache-php:8.2 .
+docker build --pull --build-arg PHP_VERSION=8.2 --target debug -t ldroid/apache-php:8.2-debug .
+docker build --pull --build-arg PHP_VERSION=8.4 --target runtime -t ldroid/apache-php:8.4 .
+docker build --pull --build-arg PHP_VERSION=8.4 --target debug -t ldroid/apache-php:8.4-debug .
 ```
 
 Build arguments:
@@ -43,8 +50,8 @@ Set `DEBIAN_VERSION=trixie` to use the `php:8.4-apache-trixie` base image.
 Use distinct tags to avoid overwriting the default Bookworm variants:
 
 ```powershell
-docker build --build-arg PHP_VERSION=8.4 --build-arg DEBIAN_VERSION=trixie --target runtime -t ldroid/apache-php:8.4-trixie .
-docker build --build-arg PHP_VERSION=8.4 --build-arg DEBIAN_VERSION=trixie --target debug -t ldroid/apache-php:8.4-trixie-debug .
+docker build --pull --build-arg PHP_VERSION=8.4 --build-arg DEBIAN_VERSION=trixie --target runtime -t ldroid/apache-php:8.4-trixie .
+docker build --pull --build-arg PHP_VERSION=8.4 --build-arg DEBIAN_VERSION=trixie --target debug -t ldroid/apache-php:8.4-trixie-debug .
 ```
 
 These are local builds; the GitHub Actions matrix still publishes only the
@@ -110,17 +117,18 @@ settings, mount your own INI file in `/usr/local/etc/php/conf.d/`.
 Requires Docker Engine, PowerShell 7 (`pwsh`) and `curl`.
 
 ```powershell
-pwsh -File .\tests\Test-Image.ps1 -Image ldroid/apache-php:8.2 -PhpVersion 8.2 -Target runtime
-pwsh -File .\tests\Test-Image.ps1 -Image ldroid/apache-php:8.2-debug -PhpVersion 8.2 -Target debug
-pwsh -File .\tests\Test-Image.ps1 -Image ldroid/apache-php:8.4 -PhpVersion 8.4 -Target runtime
-pwsh -File .\tests\Test-Image.ps1 -Image ldroid/apache-php:8.4-debug -PhpVersion 8.4 -Target debug
+pwsh -File .\tests\Test-Image.ps1 -Image ldroid/apache-php:8.2 -PhpVersion 8.2 -MinPhpVersion 8.2.37 -Target runtime
+pwsh -File .\tests\Test-Image.ps1 -Image ldroid/apache-php:8.2-debug -PhpVersion 8.2 -MinPhpVersion 8.2.37 -Target debug
+pwsh -File .\tests\Test-Image.ps1 -Image ldroid/apache-php:8.4 -PhpVersion 8.4 -MinPhpVersion 8.4.29 -Target runtime
+pwsh -File .\tests\Test-Image.ps1 -Image ldroid/apache-php:8.4-debug -PhpVersion 8.4 -MinPhpVersion 8.4.29 -Target debug
 ```
 
 The [test script](tests/Test-Image.ps1) checks PHP and extension versions, GD
 features, Xdebug presence/absence and configuration, Apache configuration,
 and a real HTTP request routed through `.htaccess` to PHP. It uses an isolated
-container with a random loopback port and removes it afterwards. If you build
-with a different Xdebug release, pass `-XdebugVersion` to the test script too.
+container with a random loopback port and removes it afterwards. `-MinPhpVersion`
+also checks that the actual PHP binary meets the security patch floor. If you
+build with a different Xdebug release, pass `-XdebugVersion` to the test script too.
 
 ## Publish with GitHub Actions
 
@@ -143,13 +151,19 @@ Before the first publication:
 4. Push these files to `main` or `master`, or run the workflow manually.
 
 Each variant is tagged with both a rolling tag (for example `8.4-debug`) and a
-commit tag (`8.4-debug-<full-git-sha>`). No ambiguous `latest` tag is published.
+commit tag (`8.4-debug-<full-git-sha>`). `latest` points to the tested PHP 8.4
+runtime image; prefer an explicit PHP version tag to avoid unexpected upgrades.
 Commit tags identify the source revision, but rerunning a build for the same
 commit may replace that tag as upstream base images change.
 Each matrix job publishes only after its own tests pass; the four tags are not
 published atomically.
 
-To add another PHP version, extend `matrix.php` in the workflow, confirm
+The workflow pulls the base image on each run and checks the minimum PHP patch
+version before publishing. Builds are not scheduled: base image updates do not
+automatically update published tags. Run the workflow or push a change to rebuild.
+
+To add another PHP version, extend `matrix.php` in the workflow with its
+minimum patched version, confirm
 Xdebug/base image compatibility and update the table above. No new Dockerfile
 is needed. When upgrading Xdebug, update its default in the Dockerfile, the
 workflow's `XDEBUG_VERSION`, the test script's default and this documentation.

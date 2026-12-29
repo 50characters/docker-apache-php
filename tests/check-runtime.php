@@ -10,9 +10,14 @@ function check(bool $condition, string $message): void
 }
 
 $expectedPhp = getenv('EXPECTED_PHP');
+$minPhp = getenv('MIN_PHP_VERSION');
 $expectedDebug = getenv('EXPECTED_DEBUG') === '1';
 
 check(PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION === $expectedPhp, 'PHP version');
+
+if ($minPhp !== false && $minPhp !== '') {
+    check(version_compare(PHP_VERSION, $minPhp, '>='), "PHP version >= {$minPhp}");
+}
 
 foreach (['gd', 'mysqli', 'PDO', 'pdo_mysql', 'ftp', 'soap'] as $extension) {
     check(extension_loaded($extension), "Extension {$extension}");

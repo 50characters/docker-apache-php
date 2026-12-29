@@ -16,15 +16,19 @@ concurrency:
 
 jobs:
   build:
-    name: PHP ${{ matrix.php }} / ${{ matrix.target }}
+    name: PHP ${{ matrix.php.version }} / ${{ matrix.target }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.4']
+        php:
+          - version: '8.2'
+            minimum: '8.2.37'
+          - version: '8.4'
+            minimum: '8.4.29'
         target: [runtime, debug]
     env:
-      IMAGE: ldroid/apache-php:${{ matrix.php }}${{ matrix.target == 'debug' && '-debug' || '' }}
+      IMAGE: ldroid/apache-php:${{ matrix.php.version }}${{ matrix.target == 'debug' && '-debug' || '' }}
       XDEBUG_VERSION: '3.5.3'
     steps:
       - name: Checkout
@@ -40,19 +44,20 @@ jobs:
           target: ${{ matrix.target }}
           platforms: linux/amd64
           load: true
+          pull: true
           build-args: |
-            PHP_VERSION=${{ matrix.php }}
+            PHP_VERSION=${{ matrix.php.version }}
             XDEBUG_VERSION=${{ env.XDEBUG_VERSION }}
           tags: |
             ${{ env.IMAGE }}
             ${{ env.IMAGE }}-${{ github.sha }}
-          cache-from: type=gha,scope=php-${{ matrix.php }}-${{ matrix.target }}
-          cache-to: type=gha,mode=max,scope=php-${{ matrix.php }}-${{ matrix.target }}
+          cache-from: type=gha,scope=php-${{ matrix.php.version }}-${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=php-${{ matrix.php.version }}-${{ matrix.target }}
 
       - name: Verify PHP, extensions, Xdebug and Apache HTTP
         shell: pwsh
         run: |
-          ./tests/Test-Image.ps1 -Image $env:IMAGE -PhpVersion '${{ matrix.php }}' -Target '${{ matrix.target }}' -XdebugVersion $env:XDEBUG_VERSION
+          ./tests/Test-Image.ps1 -Image $env:IMAGE -PhpVersion '${{ matrix.php.version }}' -MinPhpVersion '${{ matrix.php.minimum }}' -Target '${{ matrix.target }}' -XdebugVersion $env:XDEBUG_VERSION
 
       - name: Log in to Docker Hub
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
@@ -67,3 +72,10 @@ jobs:
         run: |
           docker push "$IMAGE"
           docker push "$IMAGE-${{ github.sha }}"
+
+      - name: Publish latest
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && matrix.php.version == '8.4' && matrix.target == 'runtime'
+        shell: bash
+        run: |
+          docker tag "$IMAGE" ldroid/apache-php:latest
+          docker push ldroid/apache-php:latest
